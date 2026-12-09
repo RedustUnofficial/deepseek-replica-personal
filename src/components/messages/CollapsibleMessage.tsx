@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import { IconChevronDownOutline14 } from '../base/icons.js'
+import { findScrollContainer, useStopFollowing } from './scrollContext.js'
 import styles from './CollapsibleMessage.module.css'
 
 /** 折叠后保留的行数；用户消息与 AI 回复共用同一套逻辑 */
@@ -32,9 +33,12 @@ export const CollapsibleMessage = ({
   fade?: boolean
 }) => {
   const t = useTranslate()
+  const stopFollowing = useStopFollowing()
   const [expanded, setExpanded] = useState(false)
   const [overflowing, setOverflowing] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
+  /** 展开前记下内容顶部在滚动容器里的位置，展开后把它放回原处 */
+  const anchorRef = useRef<{ scroll: HTMLElement; top: number } | null>(null)
 
   useLayoutEffect(() => {
     setExpanded(false)
@@ -59,6 +63,46 @@ export const CollapsibleMessage = ({
     observer.observe(element)
     return () => observer.disconnect()
   }, [contentKey, enabled, expanded])
+
+  // 展开会把内容撑高：先停止「跟随底部」，再把内容顶部锚回原位，
+  // 否则消息列表回到底部，视野落在展开后文本的结尾。
+  useLayoutEffect(() => {
+    const anchor = anchorRef.current
+    if (!anchor) {
+      return
+    }
+    anchorRef.current = null
+    const element = contentRef.current
+    if (!element) {
+      return
+    }
+    const top =
+      element.getBoundingClientRect().top -
+      anchor.scroll.getBoundingClientRect().top +
+      anchor.scroll.scrollTop
+    const delta = top - anchor.top
+    if (Math.abs(delta) > 0.5) {
+      anchor.scroll.scrollTop += delta
+    }
+  }, [expanded])
+
+  const toggle = () => {
+    if (!expanded) {
+      stopFollowing()
+      const element = contentRef.current
+      const scroll = findScrollContainer(element)
+      if (element && scroll) {
+        anchorRef.current = {
+          scroll,
+          top:
+            element.getBoundingClientRect().top -
+            scroll.getBoundingClientRect().top +
+            scroll.scrollTop,
+        }
+      }
+    }
+    setExpanded((value) => !value)
+  }
 
   const clamped = enabled && !expanded
   return (
@@ -86,7 +130,7 @@ export const CollapsibleMessage = ({
           aria-expanded={expanded}
           onClick={(event) => {
             event.stopPropagation()
-            setExpanded((value) => !value)
+            toggle()
           }}
         >
           <span>{t(expanded ? 'collapseReply' : 'expandReply')}</span>
