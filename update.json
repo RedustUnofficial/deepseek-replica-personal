@@ -1,0 +1,12 @@
+{
+  "version": "0.10.5",
+  "size": 5155855,
+  "sha256": "b508e715bc51bd8d7e1201983163e2ce237c38b0654db34b7c06b96bc10176b4",
+  "urls": [
+    "https://gcore.jsdelivr.net/gh/RedustUnofficial/deepseek-replica-personal@2c01dd8646697be608cfebbbaa81ae77dd81cea5/app-latest.apk",
+    "https://testingcf.jsdelivr.net/gh/RedustUnofficial/deepseek-replica-personal@2c01dd8646697be608cfebbbaa81ae77dd81cea5/app-latest.apk",
+    "https://raw.githubusercontent.com/RedustUnofficial/deepseek-replica-personal/dist/app-latest.apk",
+    "https://gh-proxy.com/https://raw.githubusercontent.com/RedustUnofficial/deepseek-replica-personal/dist/app-latest.apk",
+    "https://github.com/RedustUnofficial/deepseek-replica-personal/releases/download/v0.10.5/deepseek-app-replica-v0.10.5.apk"
+  ]
+}
