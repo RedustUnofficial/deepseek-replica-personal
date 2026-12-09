@@ -16,8 +16,10 @@ import java.nio.charset.StandardCharsets;
 import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.function.IntConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -26,29 +28,65 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-record UpdateRelease(String version, URL url, long size, String digest) {
+record UpdateRelease(String version, List<URL> urls, long size, String digest) {
     private static final String REPOSITORY = "RedustUnofficial/deepseek-replica-personal";
     private static final String LATEST = "https://api.github.com/repos/" + REPOSITORY + "/releases/latest";
     private static final String DOWNLOAD = "https://github.com/" + REPOSITORY + "/releases/download/";
+    private static final String RAW = "https://raw.githubusercontent.com/" + REPOSITORY + "/dist/update.json";
+    /**
+     * 依次尝试的更新清单地址：raw 直连 → 两个国内常用的 GitHub 代理 → 官方 API。
+     * 国内网络对 api.github.com 的封锁比 github.com / raw 更严，所以放在最后兜底。
+     */
+    private static final String[] MANIFEST_SOURCES = {
+        RAW,
+        "https://gh-proxy.com/" + RAW,
+        "https://ghfast.top/" + RAW,
+    };
     private static final Pattern VERSION = Pattern.compile("(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})");
     private static final long MAX_APK = 256L * 1024 * 1024;
+    private static final int MAX_MANIFEST = 256 * 1024;
 
     static UpdateRelease latest(String installedVersion) throws IOException, JSONException {
+        IOException failure = null;
+        JSONException parseFailure = null;
+        // 带上时间戳，避开 raw 与代理的缓存
+        String cacheBuster = "?t=" + (System.currentTimeMillis() / 60000);
+        for (String source : MANIFEST_SOURCES) {
+            try {
+                UpdateManifest manifest = UpdateManifest.parse(fetchText(source + cacheBuster));
+                if (compareVersions(manifest.version(), installedVersion) <= 0) {
+                    return null;
+                }
+                List<URL> urls = new ArrayList<>();
+                for (String value : manifest.urls()) {
+                    urls.add(new URL(value));
+                }
+                return new UpdateRelease(manifest.version(), urls, manifest.size(), manifest.digest());
+            } catch (IOException error) {
+                failure = error;
+            } catch (JSONException error) {
+                parseFailure = error;
+            }
+        }
+        try {
+            return fromGitHubRelease(installedVersion);
+        } catch (IOException error) {
+            throw failure != null ? failure : error;
+        } catch (JSONException error) {
+            throw parseFailure != null ? parseFailure : error;
+        }
+    }
+
+    /** 旧通道：GitHub Releases API（带 digest 校验，作为清单源全部失败时的兜底） */
+    private static UpdateRelease fromGitHubRelease(String installedVersion)
+        throws IOException, JSONException {
         JSONObject release;
         HttpsURLConnection connection = connect(new URL(LATEST));
         try {
             connection.setRequestProperty("Accept", "application/vnd.github+json");
             if (connection.getResponseCode() != 200) throw new IOException("Release lookup failed");
             try (InputStream input = connection.getInputStream()) {
-                ByteArrayOutputStream body = new ByteArrayOutputStream();
-                byte[] buffer = new byte[8192];
-                long deadline = SystemClock.elapsedRealtime() + 30_000;
-                for (int count; (count = input.read(buffer)) != -1;) {
-                    checkDeadline(deadline);
-                    if (body.size() + count > 512 * 1024) throw new IOException("Release response too large");
-                    body.write(buffer, 0, count);
-                }
-                release = new JSONObject(new String(body.toByteArray(), StandardCharsets.UTF_8));
+                release = new JSONObject(new String(read(input, MAX_MANIFEST), StandardCharsets.UTF_8));
             }
         } finally {
             connection.disconnect();
@@ -71,10 +109,39 @@ record UpdateRelease(String version, URL url, long size, String digest) {
             if ("uploaded".equals(asset.optString("state")) && size > 0 && size <= MAX_APK
                 && expectedUrl.equalsIgnoreCase(asset.optString("browser_download_url"))
                 && digest.matches("sha256:[0-9a-f]{64}")) {
-                return new UpdateRelease(version, new URL(expectedUrl), size, digest.substring(7));
+                List<URL> urls = new ArrayList<>();
+                urls.add(new URL(expectedUrl));
+                return new UpdateRelease(version, urls, size, digest.substring(7));
             }
         }
         throw new IOException("No verifiable APK for the latest release");
+    }
+
+    private static String fetchText(String address) throws IOException {
+        HttpsURLConnection connection = connect(new URL(address));
+        try {
+            connection.setRequestProperty("Accept", "application/json, text/plain, */*");
+            if (connection.getResponseCode() != 200) {
+                throw new IOException("Manifest lookup failed: " + connection.getResponseCode());
+            }
+            try (InputStream input = connection.getInputStream()) {
+                return new String(read(input, MAX_MANIFEST), StandardCharsets.UTF_8);
+            }
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private static byte[] read(InputStream input, int limit) throws IOException {
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        long deadline = SystemClock.elapsedRealtime() + 30_000;
+        for (int count; (count = input.read(buffer)) != -1; ) {
+            checkDeadline(deadline);
+            if (body.size() + count > limit) throw new IOException("Response too large");
+            body.write(buffer, 0, count);
+        }
+        return body.toByteArray();
     }
 
     static int compareVersions(String left, String right) throws IOException {
@@ -88,14 +155,34 @@ record UpdateRelease(String version, URL url, long size, String digest) {
         return 0;
     }
 
+    /** 依次尝试清单里给出的下载源，任意一个成功即可 */
     void download(File file, IntConsumer progress) throws IOException, InvalidApk {
+        IOException failure = null;
+        InvalidApk invalid = null;
+        for (URL candidate : urls) {
+            try {
+                downloadOne(candidate, file, progress);
+                return;
+            } catch (InvalidApk error) {
+                invalid = error;
+                file.delete();
+            } catch (IOException error) {
+                failure = error;
+                file.delete();
+            }
+        }
+        if (invalid != null) throw invalid;
+        throw failure != null ? failure : new IOException("APK download failed");
+    }
+
+    private void downloadOne(URL source, File file, IntConsumer progress) throws IOException, InvalidApk {
         MessageDigest hash;
         try {
             hash = MessageDigest.getInstance("SHA-256");
         } catch (NoSuchAlgorithmException impossible) {
             throw new IllegalStateException(impossible);
         }
-        URL next = url;
+        URL next = source;
         for (int redirect = 0; redirect < 5; redirect++) {
             HttpsURLConnection connection = connect(next);
             try {
@@ -107,13 +194,11 @@ record UpdateRelease(String version, URL url, long size, String digest) {
                 String location = connection.getHeaderField("Location");
                 if (status < 300 || status >= 400 || location == null) break;
                 next = new URL(next, location);
-                if (!"release-assets.githubusercontent.com".equalsIgnoreCase(next.getHost())
-                    && !"objects.githubusercontent.com".equalsIgnoreCase(next.getHost())) break;
             } finally {
                 connection.disconnect();
             }
         }
-        throw new IOException("APK download failed");
+        throw new IOException("APK download failed: " + source.getHost());
     }
 
     private void copyApk(HttpsURLConnection connection, File file, MessageDigest hash,
@@ -124,7 +209,7 @@ record UpdateRelease(String version, URL url, long size, String digest) {
             long downloaded = 0;
             int lastProgress = 0;
             long deadline = SystemClock.elapsedRealtime() + 300_000;
-            for (int count; (count = input.read(buffer)) != -1;) {
+            for (int count; (count = input.read(buffer)) != -1; ) {
                 checkDeadline(deadline);
                 downloaded += count;
                 if (downloaded > size) throw new InvalidApk();
@@ -150,9 +235,13 @@ record UpdateRelease(String version, URL url, long size, String digest) {
         return bytes;
     }
 
+    /** 只接受 https、443 端口、非 IP 直连地址，避免被重定向到内网或明文地址 */
     private static HttpsURLConnection connect(URL url) throws IOException {
+        String host = url.getHost();
         if (!"https".equals(url.getProtocol()) || url.getUserInfo() != null
-            || (url.getPort() != -1 && url.getPort() != 443)) {
+            || (url.getPort() != -1 && url.getPort() != 443) || host.isEmpty()
+            || "localhost".equalsIgnoreCase(host)
+            || host.matches("\\d{1,3}(\\.\\d{1,3}){3}")) {
             throw new IOException("Invalid update URL");
         }
         HttpsURLConnection connection = (HttpsURLConnection) url.openConnection();

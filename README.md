@@ -45,6 +45,35 @@
 
 ---
 
+## 应用内更新怎么走
+
+更新清单放在 `dist` 分支，和安装包放在一起：
+
+| 文件 | 用途 |
+| --- | --- |
+| `dist/update.json` | 版本、大小、sha256、下载源列表 |
+| `dist/app-latest.apk` | 当前最新安装包 |
+
+客户端按下面的顺序取，任何一个成功就停：
+
+- **取清单**：`raw.githubusercontent.com` → `gh-proxy.com` → `ghfast.top` → `api.github.com/repos/.../releases/latest`
+- **下载**：jsDelivr（按 commit 固定，避免分支缓存）→ jsDelivr 备用节点 → raw → gh-proxy → Release 直链
+
+不走 `api.github.com` 做主通道，是因为它在国内被污染/限流的概率明显高于 `github.com` 和 raw；`release-assets.githubusercontent.com` 也经常被重置。校验靠两层：清单里的 `size` + `sha256`，以及安装前必须与已装应用签名一致（`UpdateRelease.verifyApk`）——所以即使走第三方代理，也装不进伪造的包。
+
+发布新版本：
+
+```bash
+# 1. 改 android/app/build.gradle 与 package.json 的版本号
+# 2. 构建
+gradle -p android assembleRelease
+# 3. 更新 dist 分支（清单 + APK）
+GH_TOKEN=<token> python tools/publish-dist.py --version 0.10.5 --apk <apk 路径>
+# 4. 建 Release 并上传 deepseek-app-replica-v0.10.5.apk
+```
+
+---
+
 ## 技术架构
 
 项目采用 Android 原生容器承载高性能 Web 交互内核的架构：
