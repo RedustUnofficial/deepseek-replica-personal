@@ -1,0 +1,25 @@
+.cost {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 6px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-tertiary);
+  user-select: none;
+}
+
+.amount {
+  font-weight: 500;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.separator {
+  color: var(--dsw-alias-label-dimmed);
+}
+
+.tokens {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

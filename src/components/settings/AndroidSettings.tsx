@@ -23,9 +23,12 @@ import { useChatStore } from '../../services/chat/store.js'
 import { setInert } from '../../utils/inert.js'
 import {
   setApiKey,
+  setCollapseReplies,
   setFoldThinking,
   setFontSize,
   setLocale,
+  setShowReplyCost,
+  setShowUsageCard,
   setThemePreference,
   setTtsVoice,
   useSettings,
@@ -346,6 +349,9 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
     themePreference,
     fontSize,
     foldThinking,
+    showReplyCost,
+    showUsageCard,
+    collapseReplies,
     ttsVoice,
     chatConfig,
   } = useSettings()
@@ -889,6 +895,39 @@ const Settings = ({ start, chatFrame }: { start: Page; chatFrame: RefObject<HTML
               />
             </Group>
             <p className={styles.caption}>{t('settingsAutoFoldDescription')}</p>
+            <Group>
+              <Row
+                label={t('settingsShowReplyCost')}
+                control={
+                  <Switch
+                    label={t('settingsShowReplyCost')}
+                    checked={showReplyCost}
+                    toggle={() => setShowReplyCost(!showReplyCost)}
+                  />
+                }
+              />
+              <Row
+                label={t('settingsShowUsageCard')}
+                control={
+                  <Switch
+                    label={t('settingsShowUsageCard')}
+                    checked={showUsageCard}
+                    toggle={() => setShowUsageCard(!showUsageCard)}
+                  />
+                }
+              />
+              <Row
+                label={t('settingsCollapseReplies')}
+                control={
+                  <Switch
+                    label={t('settingsCollapseReplies')}
+                    checked={collapseReplies}
+                    toggle={() => setCollapseReplies(!collapseReplies)}
+                  />
+                }
+              />
+            </Group>
+            <p className={styles.caption}>{t('settingsCollapseRepliesDescription')}</p>
           </>
         ) : null}
         {screen === 'agreements' ? (

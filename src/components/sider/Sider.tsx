@@ -23,6 +23,7 @@ import { openSettings } from '../settings/settingsDialogState.js'
 import { closeMobileSider, openDrawerSearch, useMobileSider } from './mobileSiderState.js'
 import { AndroidContentSearch } from './AndroidContentSearch.js'
 import { SessionActionDialog } from './SessionActionDialog.js'
+import { UsageCard } from '../usage/UsageCard.js'
 import { SessionItem } from './SessionItem.js'
 import { setInert } from '../../utils/inert.js'
 import styles from './Sider.module.css'
@@ -301,6 +302,7 @@ export const Sider = memo(function Sider({ mobile = false }: { mobile?: boolean 
           })}
         </div>
       </div>
+      <UsageCard />
       <div className={styles.bottom}>
         {selecting ? (
           <div className={styles.selectionActions}>

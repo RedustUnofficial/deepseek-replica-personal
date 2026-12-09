@@ -32,7 +32,7 @@ type ProjectKey = Exclude<TranslationKey, OfficialKey>
 const official: Record<AdditionalLocale, Record<OfficialKey, string>> = officialMessages
 const project: Record<
   AdditionalLocale,
-  Record<ProjectKey, string> & Partial<Record<OfficialKey, string>>
+  Partial<Record<ProjectKey, string>> & Partial<Record<OfficialKey, string>>
 > = projectMessages
 
 const getMessages = (locale: Locale): Record<TranslationKey, string> => {
@@ -42,7 +42,8 @@ const getMessages = (locale: Locale): Record<TranslationKey, string> => {
   if (locale === 'zh-CN') {
     return { ...zh, ...officialMessages[locale] }
   }
-  return { ...official[locale], ...project[locale] }
+  // 新增文案只维护 zh / en，其余语言先回退到英文，避免出现空白
+  return { ...en, ...official[locale], ...project[locale] }
 }
 
 const oneChatMessages: Partial<Record<TranslationKey, TranslationKey>> = {

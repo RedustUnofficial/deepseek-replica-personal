@@ -311,3 +311,37 @@
 [data-no-flex-gap] .actions > .continueButton {
   margin-left: auto;
 }
+
+/* 折叠后的回复：只露出最前面几行，底部渐隐，点「展开全文」看全部 */
+.answerClamped {
+  overflow: hidden;
+  max-height: calc(28px * var(--reply-clamp-lines, 6));
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent 100%);
+}
+
+.expandToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 2px 0 6px;
+  padding: 2px 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--dsw-alias-brand-text);
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+}
+
+.expandChevron {
+  display: inline-flex;
+  transform: rotate(-90deg);
+  transition: transform 0.2s ease;
+}
+
+.expandChevronUp {
+  transform: rotate(0deg);
+}

@@ -6,6 +6,7 @@ import {
   searchLocalHistory,
   type ContentSearchResult,
   type HighlightRange,
+  type SearchRole,
 } from '../../services/chat/contentSearch.js'
 import { selectSession, selectSessionMessage, useChatStore } from '../../services/chat/store.js'
 import { useSettings } from '../../services/settings.js'
@@ -109,6 +110,7 @@ export const AndroidContentSearch = memo(function AndroidContentSearch() {
   const sessions = useChatStore((state) => state.sessions)
   const drawerOpen = useMobileSider((state) => state.open)
   const [query, setQuery] = useState('')
+  const [role, setRole] = useState<SearchRole>('all')
   const [results, setResults] = useState<ContentSearchResult[]>([])
   const [settledQuery, setSettledQuery] = useState('')
   const [showSkeleton, setShowSkeleton] = useState(false)
@@ -157,7 +159,8 @@ export const AndroidContentSearch = memo(function AndroidContentSearch() {
         trimmed,
         sessions,
         useChatStore.getState().sessionCache,
-        controller.signal
+        controller.signal,
+        role
       )
         .then((next) => {
           if (controller.signal.aborted) {
@@ -184,7 +187,7 @@ export const AndroidContentSearch = memo(function AndroidContentSearch() {
       clearTimeout(debounceTimer)
       clearTimeout(skeletonTimer)
     }
-  }, [trimmed, sessions, drawerOpen])
+  }, [trimmed, sessions, drawerOpen, role])
 
   useLayoutEffect(() => {
     const body = bodyRef.current
@@ -317,6 +320,33 @@ export const AndroidContentSearch = memo(function AndroidContentSearch() {
           ) : null}
         </div>
       </div>
+
+      {trimmed ? (
+        <div className={styles.filters} role="group" aria-label={t('searchFilterLabel')}>
+          {(
+            [
+              ['all', t('searchFilterAll')],
+              ['user', t('searchFilterUser')],
+              ['assistant', t('searchFilterAssistant')],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              className={clsx(styles.filter, role === value && styles.filterActive)}
+              aria-pressed={role === value}
+              onClick={() => {
+                setRole(value)
+                if (bodyRef.current) {
+                  bodyRef.current.scrollTop = 0
+                }
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       <div
         ref={bodyRef}

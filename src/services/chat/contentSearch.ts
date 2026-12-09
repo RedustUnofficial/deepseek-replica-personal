@@ -198,6 +198,9 @@ const getAssistantSearchCandidates = (message: AssistantMessage): string[] => {
   return candidates
 }
 
+/** 只搜某一方的发言；'all' 同时搜标题 */
+export type SearchRole = 'all' | 'user' | 'assistant'
+
 const collectSessionMatches = (
   session: Session,
   normalizedTerm: string,
@@ -205,14 +208,24 @@ const collectSessionMatches = (
     sessionOrder = 0,
     titleOverride,
     updatedAtOverride,
-  }: { sessionOrder?: number; titleOverride?: string; updatedAtOverride?: number } = {}
+    role = 'all',
+  }: {
+    sessionOrder?: number
+    titleOverride?: string
+    updatedAtOverride?: number
+    role?: SearchRole
+  } = {}
 ): RankedResult[] => {
   const results: RankedResult[] = []
   const title = titleOverride ?? session.title
   const updatedAt = updatedAtOverride ?? session.updatedAt
   const normalizedTitle = normalizeInlineText(title)
 
-  if (normalizedTitle && normalizedTitle.toLocaleLowerCase().includes(normalizedTerm)) {
+  if (
+    role === 'all' &&
+    normalizedTitle &&
+    normalizedTitle.toLocaleLowerCase().includes(normalizedTerm)
+  ) {
     results.push({
       item: {
         key: `session:${session.id}`,
@@ -236,6 +249,9 @@ const collectSessionMatches = (
 
   normalized.messages.forEach((message, index) => {
     if (!reachable.has(message.id)) {
+      return
+    }
+    if (role !== 'all' && message.role !== role) {
       return
     }
     let matched: { snippet: string; highlights: HighlightRange[] } | null = null
@@ -294,7 +310,12 @@ const compareRanked = (a: RankedResult, b: RankedResult): number => {
 export const searchSessionContent = (
   session: Session,
   query: string,
-  options?: { sessionOrder?: number; titleOverride?: string; updatedAtOverride?: number }
+  options?: {
+    sessionOrder?: number
+    titleOverride?: string
+    updatedAtOverride?: number
+    role?: SearchRole
+  }
 ): ContentSearchResult[] => {
   const normalizedTerm = normalizeQuery(query)
   if (!normalizedTerm) {
@@ -312,7 +333,8 @@ export const searchLocalHistory = async (
   query: string,
   summaries: readonly SessionSummary[],
   sessionCache: Readonly<Record<string, Session>>,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  role: SearchRole = 'all'
 ): Promise<ContentSearchResult[]> => {
   const normalizedTerm = normalizeQuery(query)
   if (!normalizedTerm || summaries.length === 0 || signal?.aborted) {
@@ -342,6 +364,7 @@ export const searchLocalHistory = async (
         sessionOrder: order,
         titleOverride: summary.title,
         updatedAtOverride: summary.updatedAt,
+        role,
       })
     )
   }
@@ -360,6 +383,7 @@ export const searchLocalHistory = async (
           sessionOrder: meta.order,
           titleOverride: meta.summary.title,
           updatedAtOverride: meta.summary.updatedAt,
+          role,
         })
       )
       return true

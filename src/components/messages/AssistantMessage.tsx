@@ -1,8 +1,9 @@
 import { useTranslate } from '../../i18n/index.js'
 import clsx from 'clsx'
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { android } from '../../app/android.js'
 import {
+  IconChevronDownOutline14,
   IconCopyOutline16,
   IconPlayMediaOutline16,
   IconRefreshOutline16,
@@ -35,6 +36,8 @@ import { AndroidTextSelection } from './AndroidTextSelection.js'
 import { ReadAloudButton } from './ReadAloudButton.js'
 import { CopyButton } from './CopyButton.js'
 import { ReplyArea } from './ReplyArea.js'
+import { ReplyCost } from './ReplyCost.js'
+import { recordReplyUsage, useTodayUsage } from '../../services/usage/today.js'
 import { useReplyView } from './useReplyView.js'
 import {
   BranchSwitcher,
@@ -76,6 +79,9 @@ export const AssistantMessage = memo(function AssistantMessage({
   const customEndpoint = useSettings((state) => Boolean(state.chatConfig.endpoint))
   const format = useSettings((state) => state.chatConfig.format)
   const canReadAloud = useSettings((state) => Boolean(state.apiKey))
+  const collapseReplies = useSettings((state) => state.collapseReplies)
+  const refreshTodayUsage = useTodayUsage((state) => state.refresh)
+  const wasStreamingUsage = useRef(streaming)
   const view = useReplyView(message, streaming)
   const panelEntry = useSearchPanel((state) => state.entry)
   const notice = streaming ? null : describeReply(message)
@@ -102,6 +108,48 @@ export const AssistantMessage = memo(function AssistantMessage({
   const contentRef = useRef<HTMLDivElement>(null)
   const menuTriggerRef = useRef<HTMLButtonElement>(null)
   const wasStreaming = useRef(streaming)
+  const [answerExpanded, setAnswerExpanded] = useState(false)
+  const [answerLong, setAnswerLong] = useState(false)
+  const answerRef = useRef<HTMLDivElement>(null)
+
+  // 与输入框的折叠一致：先按预览高度截断，测出内容更高时再给出「展开全文」。
+  useLayoutEffect(() => {
+    const element = answerRef.current
+    if (!element || !collapseReplies) {
+      setAnswerLong(false)
+      return
+    }
+    const measure = () => {
+      if (!answerExpanded) {
+        setAnswerLong(element.scrollHeight > element.clientHeight + 2)
+      }
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') {
+      return
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [answerExpanded, collapseReplies, answer?.markdown, streaming])
+
+  useEffect(() => {
+    if (streaming) {
+      setAnswerExpanded(false)
+    }
+  }, [streaming])
+
+  useEffect(() => {
+    const previous = wasStreamingUsage.current
+    wasStreamingUsage.current = streaming
+    if (previous && !streaming && message.usage) {
+      recordReplyUsage(message.id, message.usage, message.model, message.createdAt)
+      // 存储落盘后再用本地记录校正一次，避免侧边栏停在估算值上
+      const timer = setTimeout(() => void refreshTodayUsage(true), 2500)
+      return () => clearTimeout(timer)
+    }
+    return undefined
+  }, [message.createdAt, message.id, message.model, message.usage, refreshTodayUsage, streaming])
 
   const stopSelecting = useCallback(() => {
     setSelecting(false)
@@ -273,14 +321,22 @@ export const AssistantMessage = memo(function AssistantMessage({
         ) : null}
         <div ref={contentRef} className={styles.selectableContent}>
           {answer ? (
-            <Markdown
-              className="ds-assistant-message-main-content"
-              content={answer.markdown}
-              loading={streaming}
-              cacheKey={message.id}
-              disableLink={false}
-              sources={view.sources}
-            />
+            <div
+              ref={answerRef}
+              className={clsx(
+                styles.answerWrap,
+                collapseReplies && !answerExpanded && streaming === false && styles.answerClamped
+              )}
+            >
+              <Markdown
+                className="ds-assistant-message-main-content"
+                content={answer.markdown}
+                loading={streaming}
+                cacheKey={message.id}
+                disableLink={false}
+                sources={view.sources}
+              />
+            </div>
           ) : null}
           {notice?.presentation === 'response' ? (
             <Markdown
@@ -336,6 +392,23 @@ export const AssistantMessage = memo(function AssistantMessage({
           />
         ) : null}
       </div>
+      {answerLong && !streaming ? (
+        <button
+          type="button"
+          className={styles.expandToggle}
+          aria-expanded={answerExpanded}
+          onClick={() => setAnswerExpanded((value) => !value)}
+        >
+          <span>{t(answerExpanded ? 'collapseReply' : 'expandReply')}</span>
+          <span
+            className={clsx(styles.expandChevron, answerExpanded && styles.expandChevronUp)}
+            aria-hidden="true"
+          >
+            <IconChevronDownOutline14 />
+          </span>
+        </button>
+      ) : null}
+      {streaming ? null : <ReplyCost message={message} />}
       {waiting ? (
         <div className={styles.waiting}>
           {[0, 1, 2].map((index) => (

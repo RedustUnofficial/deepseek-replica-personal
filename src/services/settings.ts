@@ -32,6 +32,12 @@ type Settings = {
   fontSize: number | null
   foldThinking: boolean
   pinnedSessions: string[]
+  /** 每条回复下方显示本轮花费估算 */
+  showReplyCost: boolean
+  /** 侧边栏底部显示用量/余额卡片 */
+  showUsageCard: boolean
+  /** 自动折叠过长的 AI 回复 */
+  collapseReplies: boolean
 }
 
 const KEYS = {
@@ -49,6 +55,9 @@ const KEYS = {
   fontSize: 'replica:font-size',
   foldThinking: 'replica:fold-thinking',
   pinnedSessions: 'replica:pinned-sessions',
+  showReplyCost: 'replica:show-reply-cost',
+  showUsageCard: 'replica:show-usage-card',
+  collapseReplies: 'replica:collapse-replies',
 } as const
 
 const read = (key: string) => {
@@ -161,6 +170,9 @@ export const useSettings = create<Settings>(() => ({
   fontSize: initialFontSize(),
   foldThinking: read(KEYS.foldThinking) !== 'false',
   pinnedSessions: initialPinnedSessions(),
+  showReplyCost: read(KEYS.showReplyCost) !== 'false',
+  showUsageCard: read(KEYS.showUsageCard) !== 'false',
+  collapseReplies: read(KEYS.collapseReplies) !== 'false',
 }))
 
 export const setAccountProfile = (accountProfile: AccountProfile) => {
@@ -260,4 +272,19 @@ export const setSearch = (search: boolean) => {
 export const setSiderCollapsed = (siderCollapsed: boolean) => {
   write(KEYS.siderCollapsed, String(siderCollapsed))
   useSettings.setState({ siderCollapsed })
+}
+
+export const setShowReplyCost = (showReplyCost: boolean) => {
+  write(KEYS.showReplyCost, String(showReplyCost))
+  useSettings.setState({ showReplyCost })
+}
+
+export const setShowUsageCard = (showUsageCard: boolean) => {
+  write(KEYS.showUsageCard, String(showUsageCard))
+  useSettings.setState({ showUsageCard })
+}
+
+export const setCollapseReplies = (collapseReplies: boolean) => {
+  write(KEYS.collapseReplies, String(collapseReplies))
+  useSettings.setState({ collapseReplies })
 }

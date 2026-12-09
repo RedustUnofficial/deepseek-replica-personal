@@ -1,0 +1,142 @@
+.modal {
+  width: min(420px, calc(100vw - 32px));
+}
+
+.section {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--dsw-alias-border-l, rgba(0, 0, 0, 0.08));
+
+  &:last-of-type {
+    border-bottom: none;
+  }
+}
+
+.sectionTitle {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.costLine {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.costValue {
+  font-size: 24px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-primary);
+}
+
+.costLabel {
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.total {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.totalValue {
+  font-size: 24px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-primary);
+}
+
+.totalLabel {
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--dsw-alias-label-secondary);
+
+  dt {
+    margin: 0;
+  }
+
+  dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+.periodLine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.peak {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dsw-alias-state-error-primary, #d92d20);
+  background-color: var(--dsw-alias-state-error-secondary, rgba(217, 45, 32, 0.1));
+}
+
+.offPeak {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dsw-alias-brand-text, #4d6bfe);
+  background-color: var(--dsw-alias-interactive-bg-hover-accent, rgba(77, 107, 254, 0.1));
+}
+
+.nextChange {
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  width: 100%;
+}
+
+.error {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--dsw-alias-state-error-primary, #d92d20);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
