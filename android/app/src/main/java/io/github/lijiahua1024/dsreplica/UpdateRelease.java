@@ -27,7 +27,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 record UpdateRelease(String version, URL url, long size, String digest) {
-    private static final String REPOSITORY = "LiJiaHua1024/deepseek-app-replica";
+    private static final String REPOSITORY = "RedustUnofficial/deepseek-replica-personal";
     private static final String LATEST = "https://api.github.com/repos/" + REPOSITORY + "/releases/latest";
     private static final String DOWNLOAD = "https://github.com/" + REPOSITORY + "/releases/download/";
     private static final Pattern VERSION = Pattern.compile("(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})");
