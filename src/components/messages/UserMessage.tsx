@@ -10,6 +10,7 @@ import {
   IconShareOutline16,
 } from '../base/icons.js'
 import { startMessageEdit } from '../../services/chat/drafts.js'
+import { useSettings } from '../../services/settings.js'
 import { editMessage, retryUpload } from '../../services/chat/store.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
 import type { UserMessage as UserMessageType } from '../../services/chat/types.js'
@@ -25,6 +26,7 @@ import {
   type MessageVersions,
   type SelectMessageVersion,
 } from './BranchSwitcher.js'
+import { CollapsibleMessage } from './CollapsibleMessage.js'
 import { MessageFile } from './MessageFile.js'
 import { CopyButton } from './CopyButton.js'
 import styles from './UserMessage.module.css'
@@ -66,6 +68,7 @@ export const UserMessage = memo(function UserMessage({
   const bubbleTextRef = useRef<HTMLSpanElement>(null)
   const menuTriggerRef = useRef<HTMLButtonElement>(null)
   const isMobile = useIsMobile()
+  const collapseMessages = useSettings((state) => state.collapseReplies)
   const canSend = !busy && (draft.trim() !== '' || message.files.length > 0)
 
   useLayoutEffect(() => {
@@ -205,9 +208,15 @@ export const UserMessage = memo(function UserMessage({
                 }
               }}
             >
-              <span ref={bubbleTextRef} className={styles.bubbleText}>
-                {message.content}
-              </span>
+              <CollapsibleMessage
+                enabled={collapseMessages && !editing}
+                lineHeight={24}
+                contentKey={message.content}
+              >
+                <span ref={bubbleTextRef} className={styles.bubbleText}>
+                  {message.content}
+                </span>
+              </CollapsibleMessage>
               {android ? (
                 <>
                   <AndroidTextSelection

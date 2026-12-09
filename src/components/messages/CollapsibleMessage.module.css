@@ -1,0 +1,35 @@
+.clamped {
+  overflow: hidden;
+  max-height: calc(var(--collapse-line-height, 24px) * var(--collapse-lines, 6));
+}
+
+.fade {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 44px), transparent 100%);
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 2px 0 6px;
+  padding: 2px 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--dsw-alias-brand-text);
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+}
+
+.chevron {
+  display: inline-flex;
+  transform: rotate(-90deg);
+  transition: transform 0.2s ease;
+}
+
+.chevronUp {
+  transform: rotate(0deg);
+}
