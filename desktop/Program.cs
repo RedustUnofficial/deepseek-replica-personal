@@ -368,10 +368,14 @@ namespace DeepSeekReplica.Desktop
             {
                 Directory.CreateDirectory(profileDirectory);
                 var info = new ProcessStartInfo(exe);
+                // --no-sandbox：从本启动器（.NET Framework exe）拉起 Edge 时，沙箱化的渲染进程会崩，
+                // 窗口变空白（profile 里只有 browser/gpu，没有 renderer）。关掉沙箱后正常。
+                string debugPort = Environment.GetEnvironmentVariable("DEEPSEEK_REPLICA_DEBUG_PORT");
+                string extra = string.IsNullOrEmpty(debugPort) ? "" : " --remote-debugging-port=" + debugPort;
                 info.Arguments = "--app=\"" + url + "\"" +
                     " --user-data-dir=\"" + profileDirectory + "\"" +
-                    " --no-first-run --no-default-browser-check --disable-background-mode" +
-                    " --window-size=1240,860";
+                    " --no-first-run --no-default-browser-check --disable-background-mode --no-sandbox" +
+                    " --window-size=1240,860" + extra;
                 info.UseShellExecute = false;
                 info.CreateNoWindow = true;
                 info.WorkingDirectory = Path.GetDirectoryName(exe);
