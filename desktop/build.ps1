@@ -72,17 +72,23 @@ Copy-Item $exe (Join-Path $outDir 'DeepSeekReplica.exe')
 DeepSeek Replica 桌面版 v$version
 
 双击 DeepSeekReplica.exe 启动：本机 127.0.0.1 会起一个只监听回环地址的静态服务，
-并用 Chrome/Edge 的独立配置目录（--app 窗口）打开 http://127.0.0.1:38531/ 运行应用。
+并让系统默认浏览器（Edge）在它已有的窗口里新开一个标签页打开 http://127.0.0.1:38531/。
 
-· 所有数据都在本文件夹：data\profile 是应用专用的浏览器配置，
-  对话历史、附件、API Key、设置都在里面。整个文件夹可以搬走 / 改名 / 换盘，双击照常用。
+· 第一次使用：在页面「设置 → 账号管理」填自己的 DeepSeek API Key。
+· 对话历史 / 设置保存在浏览器的本地存储（Edge 默认配置），不在本文件夹。
 · 关闭启动器窗口即停止服务。
-· 端口默认 38531；被占用时自动顺延（数据按 地址+端口 隔离，建议保持默认端口）。
-  也可以用命令行指定：DeepSeekReplica.exe --port 40000
-· 不开浏览器、只起服务：DeepSeekReplica.exe --no-open
-· 找不到 Chrome/Edge 时会退回系统默认浏览器，此时数据不在本文件夹里。
+· 端口默认 38531；被占用时自动顺延；也可以用命令行指定：--port 40000
+· 只起服务、不开浏览器：--no-open
+· 如果 Windows 弹出“Windows 已保护你的电脑”：右键 exe → 属性 → 勾选“解除锁定” → 确定，
+  或双击本文件夹里的 解除锁定.cmd。这是下载文件的 MOTW 标记引起的，与程序本身无关。
 · 非官方修改版，基于 GPL-3.0 的 deepseek-app-replica；源码见仓库。
 "@ | Set-Content -Path (Join-Path $outDir '使用说明.txt') -Encoding UTF8
+@'
+@echo off
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Unblock-File -LiteralPath '%~dp0DeepSeekReplica.exe'"
+echo Unblocked. You can now double-click DeepSeekReplica.exe
+pause
+'@ | Set-Content -Path (Join-Path $outDir '解除锁定.cmd') -Encoding ASCII
 
 $zipOut = Join-Path $here "release\DeepSeekReplica-Desktop-v$version-win-x64.zip"
 if (Test-Path $zipOut) { Remove-Item $zipOut -Force }

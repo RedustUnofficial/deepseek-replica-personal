@@ -75,8 +75,12 @@ GH_TOKEN=<token> python tools/publish-dist.py --version 0.10.5 --apk <apk 路径
 ## 桌面版（Windows，在浏览器里运行）
 
 `desktop/` 是同一份前端的 Windows 启动器：`DeepSeekReplica.exe` 内嵌 `dist/` 压缩包，
-启动后在本机 `127.0.0.1:38531` 起一个只监听回环地址的静态服务，并用系统 Edge/Chrome 的独立配置目录（`--app` 窗口，`--user-data-dir=<文件夹>\data\profile`）打开。
-无需 Node / Electron / WebView。**对话历史、附件、API Key、设置都在 exe 旁的 `data\profile` 里，整个文件夹可以搬走/改名/换盘。**
+启动后在本机 `127.0.0.1:38531` 起一个只监听回环地址的静态服务，再经 `explorer.exe` 交给默认浏览器
+（Edge）**在已有窗口里新开一个标签页**打开。无需 Node / Electron / WebView。
+**对话历史、附件、API Key、设置保存在 Edge 默认配置的本地存储里**（不在 exe 文件夹里）。
+不要从带 Low Mandatory Label 的沙箱目录（如 `L:\HarnessTest20260904`）启动：exe 会被降成低完整性，
+Edge 会空白/弹权限提示；请把文件夹放到桌面等普通位置（启动器会检测并提示）。
+下载来的 exe 如弹 SmartScreen，右键属性 → 解除锁定（或运行附带的 `解除锁定.cmd`）。
 构建与数据说明见 `desktop/README.md`：
 
 ```powershell

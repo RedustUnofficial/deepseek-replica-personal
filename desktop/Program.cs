@@ -303,28 +303,6 @@ namespace DeepSeekReplica.Desktop
 
     internal static class Browser
     {
-        /// <summary>找系统里可用的 Chromium 内核浏览器（Chrome 优先，其次 Edge）</summary>
-        public static string FindChromium()
-        {
-            string pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-            string pf86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
-            string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            string[] candidates = new string[]
-            {
-                // Edge 优先：从本启动器（.NET Framework）拉起 Chrome 时实测会崩（0x80000003），Edge 正常
-                Path.Combine(pf86, @"Microsoft\Edge\Application\msedge.exe"),
-                Path.Combine(pf, @"Microsoft\Edge\Application\msedge.exe"),
-                Path.Combine(pf, @"Google\Chrome\Application\chrome.exe"),
-                Path.Combine(pf86, @"Google\Chrome\Application\chrome.exe"),
-                Path.Combine(local, @"Google\Chrome\Application\chrome.exe"),
-            };
-            foreach (string candidate in candidates)
-            {
-                if (File.Exists(candidate)) return candidate;
-            }
-            return null;
-        }
-
         private static void Log(string message)
         {
             try
@@ -339,56 +317,36 @@ namespace DeepSeekReplica.Desktop
             }
         }
 
+        /// <summary>直接 ShellExecute 一个网址（默认浏览器自己决定怎么开）。</summary>
         public static void Open(string url)
         {
             try
             {
                 Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
             }
-            catch
+            catch (Exception error)
             {
-                try { Process.Start("cmd", "/c start \"\" \"" + url + "\""); } catch { }
+                Log("Open failed: " + error);
             }
         }
 
         /// <summary>
-        /// 用独立的浏览器配置目录（Chromium 的 --user-data-dir）打开一个精简的应用窗口。
-        /// IndexedDB（对话历史、附件）与 localStorage（API Key、设置）都写进这个目录，
-        /// 目录在 exe 旁边，整个文件夹搬走历史也跟着走。
+        /// 通过已经在运行的 explorer.exe（普通完整性）去打开网址：
+        /// 默认浏览器会在它已有的窗口里新开一个标签页，和手点链接一样。
+        /// 不能直接 ShellExecute：这个启动器在本机以低完整性（Low integrity）运行，
+        /// 直连会把 Edge 继承成低完整性实例，出现沙箱渲染崩 / “现有实例正在以提升的权限运行”等弹窗。
         /// </summary>
-        public static bool OpenApp(string url, string profileDirectory)
+        public static void OpenInBrowser(string url)
         {
-            string exe = FindChromium();
-            if (exe == null)
-            {
-                Open(url);
-                return false;
-            }
             try
             {
-                Directory.CreateDirectory(profileDirectory);
-                var info = new ProcessStartInfo(exe);
-                // --no-sandbox：从本启动器（.NET Framework exe）拉起 Edge 时，沙箱化的渲染进程会崩，
-                // 窗口变空白（profile 里只有 browser/gpu，没有 renderer）。关掉沙箱后正常。
-                string debugPort = Environment.GetEnvironmentVariable("DEEPSEEK_REPLICA_DEBUG_PORT");
-                string extra = string.IsNullOrEmpty(debugPort) ? "" : " --remote-debugging-port=" + debugPort;
-                info.Arguments = "--app=\"" + url + "\"" +
-                    " --user-data-dir=\"" + profileDirectory + "\"" +
-                    " --no-first-run --no-default-browser-check --disable-background-mode --no-sandbox" +
-                    " --window-size=1240,860" + extra;
-                info.UseShellExecute = false;
-                info.CreateNoWindow = true;
-                info.WorkingDirectory = Path.GetDirectoryName(exe);
-                Log("OpenApp exe=" + exe + " args=" + info.Arguments);
-                Process started = Process.Start(info);
-                Log("OpenApp started pid=" + (started == null ? "null" : started.Id.ToString()));
-                return true;
+                Process.Start(new ProcessStartInfo("explorer.exe", "\"" + url + "\"") { UseShellExecute = true });
+                Log("OpenInBrowser via explorer: " + url);
             }
             catch (Exception error)
             {
-                Log("OpenApp failed: " + error);
+                Log("OpenInBrowser explorer failed: " + error);
                 Open(url);
-                return false;
             }
         }
 
@@ -427,15 +385,13 @@ namespace DeepSeekReplica.Desktop
     {
         private readonly LocalServer server;
         private readonly string url;
-        private readonly string profileDirectory;
 
-        public MainForm(LocalServer server, string url, bool portFallback, string profileDirectory)
+        public MainForm(LocalServer server, string url, bool portFallback)
         {
             this.server = server;
             this.url = url;
-            this.profileDirectory = profileDirectory;
             Text = "DeepSeek Replica";
-            ClientSize = new Size(446, 250);
+            ClientSize = new Size(446, 232);
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
@@ -452,8 +408,8 @@ namespace DeepSeekReplica.Desktop
             var statusLabel = new Label
             {
                 Text = portFallback
-                    ? "默认端口被占用，已改用其他端口（数据目录跟着本文件夹走）。应用窗口已打开："
-                    : "应用已在独立浏览器窗口中运行。关闭本窗口将停止服务。",
+                    ? "默认端口被占用，已改用其他端口。已在浏览器新标签页中打开："
+                    : "已在浏览器的新标签页中打开（和手点链接一样）。关闭本窗口将停止服务。",
                 AutoSize = false,
                 Size = new Size(404, 36),
                 Location = new Point(22, 56),
@@ -467,11 +423,11 @@ namespace DeepSeekReplica.Desktop
                 LinkColor = Color.FromArgb(77, 107, 254),
                 ActiveLinkColor = Color.FromArgb(77, 107, 254)
             };
-            linkLabel.LinkClicked += delegate { Browser.OpenApp(url, profileDirectory); };
+            linkLabel.LinkClicked += delegate { Browser.OpenInBrowser(url); };
 
             var dataLabel = new Label
             {
-                Text = "本地数据：" + profileDirectory,
+                Text = "对话历史保存在浏览器的本地存储里（Edge 默认配置），不在本文件夹。",
                 AutoSize = false,
                 AutoEllipsis = true,
                 Size = new Size(404, 18),
@@ -481,11 +437,11 @@ namespace DeepSeekReplica.Desktop
 
             var open = new Button
             {
-                Text = "打开应用窗口",
+                Text = "在浏览器中打开",
                 Size = new Size(132, 32),
                 Location = new Point(22, 152)
             };
-            open.Click += delegate { Browser.OpenApp(url, profileDirectory); };
+            open.Click += delegate { Browser.OpenInBrowser(url); };
 
             var quit = new Button
             {
@@ -506,6 +462,52 @@ namespace DeepSeekReplica.Desktop
     {
         private const int DefaultPort = 38531;
         private const int PortTries = 10;
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        private static extern bool OpenProcessToken(IntPtr processHandle, uint access, out IntPtr token);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        private static extern bool GetTokenInformation(IntPtr token, int infoClass, IntPtr info, int length, out int returnLength);
+
+        [DllImport("kernel32.dll")]
+        private static extern IntPtr GetCurrentProcess();
+
+        [DllImport("kernel32.dll")]
+        private static extern bool CloseHandle(IntPtr handle);
+
+        /// <summary>
+        /// 当前进程是否以低完整性（Low integrity）运行。
+        /// 带 Mandatory Label\Low 的文件夹（DSH 的沙箱工作区 L:\HarnessTest20260904 就是）里启动的 exe
+        /// 会被 Windows 降成低完整性，子进程浏览器随之异常（沙箱渲染崩 / 权限弹窗）。
+        /// </summary>
+        private static bool IsLowIntegrity()
+        {
+            IntPtr token;
+            if (!OpenProcessToken(GetCurrentProcess(), 0x0008, out token)) return false;
+            try
+            {
+                int need = 0;
+                GetTokenInformation(token, 25, IntPtr.Zero, 0, out need);
+                if (need <= 0) return false;
+                IntPtr buffer = Marshal.AllocHGlobal(need);
+                try
+                {
+                    int length;
+                    if (!GetTokenInformation(token, 25, buffer, need, out length)) return false;
+                    IntPtr sid = Marshal.ReadIntPtr(buffer);
+                    int rid = Marshal.ReadInt32(sid, 8);
+                    return rid < 0x2000;
+                }
+                finally
+                {
+                    Marshal.FreeHGlobal(buffer);
+                }
+            }
+            finally
+            {
+                CloseHandle(token);
+            }
+        }
 
         [STAThread]
         private static void Main(string[] args)
@@ -530,12 +532,18 @@ namespace DeepSeekReplica.Desktop
             }
             if (port < 1024 || port > 65535) port = DefaultPort;
 
-            // 所有东西都相对 exe 所在目录，整个文件夹可以搬走
-            string baseDirectory = AppDomain.CurrentDomain.BaseDirectory;
-            string profileDirectory = Path.Combine(baseDirectory, "data", "profile");
-
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+
+            if (IsLowIntegrity())
+            {
+                MessageBox.Show(
+                    "这个文件夹带上了 Windows 的“低完整性”标记（通常在沙箱 / 受控工作区里，比如 DSH 的工作目录）。\n\n" +
+                    "从这里启动，浏览器也会被降成低权限：页面会空白，还会弹“现有实例正在以提升的权限运行”。\n\n" +
+                    "请把整个文件夹复制到桌面等普通位置（例如 C:\\Users\\你的用户名\\Desktop）后再双击 DeepSeekReplica.exe。",
+                    "DeepSeek Replica", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
 
             // 已有实例在跑：把应用窗口叫到当前地址
             for (int i = 0; i < PortTries; i++)
@@ -543,7 +551,7 @@ namespace DeepSeekReplica.Desktop
                 int candidate = port + i;
                 if (Browser.IsOurServer(candidate))
                 {
-                    if (openBrowser) Browser.OpenApp("http://127.0.0.1:" + candidate + "/", profileDirectory);
+                    if (openBrowser) Browser.OpenInBrowser("http://127.0.0.1:" + candidate + "/");
                     return;
                 }
             }
@@ -583,8 +591,8 @@ namespace DeepSeekReplica.Desktop
             }
 
             string url = "http://127.0.0.1:" + actualPort + "/";
-            if (openBrowser) Browser.OpenApp(url, profileDirectory);
-            Application.Run(new MainForm(server, url, actualPort != port, profileDirectory));
+            if (openBrowser) Browser.OpenInBrowser(url);
+            Application.Run(new MainForm(server, url, actualPort != port));
             server.Dispose();
         }
     }
