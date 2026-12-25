@@ -44,7 +44,10 @@ DeepSeekReplica-Desktop\
 
 - `Program.cs`：`TcpListener` 只绑定 `127.0.0.1`，从内嵌的 `web.zip` 资源（构建时用 `/resource:` 编进 exe）读文件，
   按扩展名给 Content-Type；`/static/` 下带 hash 的静态资源长缓存，`index.html` 为 `no-cache`；不存在的无扩展名路径回落到 `index.html`。
-- 用 `msedge.exe --app=http://127.0.0.1:38531/ --user-data-dir=<exe 目录>\data\profile --no-first-run --no-default-browser-check --disable-background-mode --window-size=1240,860` 打开应用窗口。
+- 用 `msedge.exe --app=http://127.0.0.1:38531/ --user-data-dir=<exe 目录>\data\profile --no-first-run --no-default-browser-check --disable-background-mode --no-sandbox --window-size=1240,860` 打开应用窗口。
+  **`--no-sandbox` 是必须的**：从本启动器（.NET Framework exe）拉起 Edge 时，沙箱渲染进程会崩，窗口空白
+  （profile 里没有 renderer 进程、还留下 Crashpad dump）；关掉沙箱后 renderer 正常、页面可加载。
+  排错可用环境变量 `DEEPSEEK_REPLICA_DEBUG_PORT=9555`，启动器会追加 `--remote-debugging-port` 便于 CDP 检查。
 - 一个小的 WinForms 窗口显示地址与本地数据路径，有「打开应用窗口」「退出」按钮；关窗口即停服务。
 - 已经有一个实例在跑（`/__health` 返回 `deepseek-replica-desktop`）时，再双击 exe 只会把应用窗口叫过来。
 - 端口默认 **38531**；被别的程序占用会自动顺延（数据按 `地址:端口` 隔离，换端口会看到另一份数据）。
