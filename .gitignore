@@ -18,3 +18,7 @@ android/**/build/
 /android/app/release.jks
 /android/keystore.properties
 *.apk
+
+/desktop/build/
+/desktop/release/
+

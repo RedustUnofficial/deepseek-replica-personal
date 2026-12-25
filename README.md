@@ -72,6 +72,19 @@ GH_TOKEN=<token> python tools/publish-dist.py --version 0.10.5 --apk <apk 路径
 # 4. 建 Release 并上传 deepseek-app-replica-v0.10.5.apk
 ```
 
+## 桌面版（Windows，在浏览器里运行）
+
+`desktop/` 是同一份前端的 Windows 启动器：`DeepSeekReplica.exe` 内嵌 `dist/` 压缩包，
+启动后在本机 `127.0.0.1:38531` 起一个只监听回环地址的静态服务，并自动用默认浏览器打开。
+无需 Node / Electron / WebView。构建见 `desktop/README.md`：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File desktop\build.ps1
+```
+
+桌面端在「设置 → 通用设置」里有三个显示开关（每轮回复花费 / 侧边栏用量余额 / 自动折叠过长消息），
+侧边栏顶部有「搜索对话内容…」入口（弹窗版，支持全部 / 我的提问 / AI 回答）。
+
 ---
 
 ## 技术架构

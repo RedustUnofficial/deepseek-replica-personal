@@ -504,3 +504,37 @@
     max-width: 100%;
   }
 }
+
+/* 设置里的开关（桌面端） */
+.toggle {
+  position: relative;
+  flex-shrink: 0;
+  width: 40px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  background-color: rgba(128, 128, 128, 0.35);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.toggleOn {
+  background-color: var(--dsw-alias-brand-primary, #4d6bfe);
+}
+
+.toggleThumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background-color: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s ease;
+}
+
+.toggleOn .toggleThumb {
+  transform: translateX(16px);
+}

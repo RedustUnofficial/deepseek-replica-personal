@@ -556,3 +556,24 @@
 [data-no-flex-gap] .search > * + * {
   margin-left: 8px;
 }
+
+.topActions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+}
+
+/* 桌面端：在弹窗里复用手机端的会话内容搜索 */
+.searchDialog {
+  width: min(620px, calc(100vw - 48px));
+  height: min(72vh, 640px);
+  padding: 18px 16px 16px;
+}
+
+.searchDialogMain {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}

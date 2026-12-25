@@ -104,7 +104,8 @@ const renderSnippet = (snippet: string, highlights: HighlightRange[]): ReactNode
   return nodes
 }
 
-export const AndroidContentSearch = memo(function AndroidContentSearch() {
+/** onExit：桌面端在弹窗里复用它时，由调用方决定怎么关闭 */
+export const AndroidContentSearch = memo(function AndroidContentSearch({ onExit }: { onExit?: () => void } = {}) {
   const t = useTranslate()
   const locale = useSettings((state) => state.locale)
   const sessions = useChatStore((state) => state.sessions)
@@ -231,7 +232,11 @@ export const AndroidContentSearch = memo(function AndroidContentSearch() {
 
   const exitSearch = () => {
     dismissKeyboard()
-    closeDrawerSearch()
+    if (onExit) {
+      onExit()
+    } else {
+      closeDrawerSearch()
+    }
   }
 
   const clearQuery = () => {
@@ -251,7 +256,11 @@ export const AndroidContentSearch = memo(function AndroidContentSearch() {
     } else {
       selectSessionMessage(result.sessionId, result.messageId)
     }
-    closeOverlaySider()
+    if (onExit) {
+      onExit()
+    } else {
+      closeOverlaySider()
+    }
   }
 
   const hasSettled = Boolean(trimmed && settledQuery === trimmed)

@@ -26,8 +26,11 @@ import { useChatStore } from '../../services/chat/store.js'
 import { regionCodes, getRegionName, provinces } from '../../services/location.js'
 import {
   isChineseBrowser,
+  setCollapseReplies,
   setLocale,
   setLocation,
+  setShowReplyCost,
+  setShowUsageCard,
   setThemePreference,
   setTtsVoice,
   useSettings,
@@ -115,6 +118,7 @@ const SettingsContent = () => {
               <LocaleSetting />
               <TtsVoiceSetting />
               <LocationSetting />
+              <ChatDisplaySettings />
             </>
           ) : section === 'account' ? (
             <ProfileEditor />
@@ -467,6 +471,72 @@ const ThemeSetting = () => {
 }
 
 type Status = (TranslationMessage & { error?: boolean }) | null
+
+/** 聊天显示开关（与手机端「设置 → 个性化」里的三个开关一致） */
+const ChatDisplaySettings = () => {
+  const t = useTranslate()
+  const showReplyCost = useSettings((state) => state.showReplyCost)
+  const showUsageCard = useSettings((state) => state.showUsageCard)
+  const collapseReplies = useSettings((state) => state.collapseReplies)
+  return (
+    <>
+      <SettingCell
+        label={t('settingsShowReplyCost')}
+        status={null}
+        action={
+          <Toggle
+            checked={showReplyCost}
+            label={t('settingsShowReplyCost')}
+            onChange={setShowReplyCost}
+          />
+        }
+      />
+      <SettingCell
+        label={t('settingsShowUsageCard')}
+        status={null}
+        action={
+          <Toggle
+            checked={showUsageCard}
+            label={t('settingsShowUsageCard')}
+            onChange={setShowUsageCard}
+          />
+        }
+      />
+      <SettingCell
+        label={t('settingsCollapseReplies')}
+        status={null}
+        action={
+          <Toggle
+            checked={collapseReplies}
+            label={t('settingsCollapseReplies')}
+            onChange={setCollapseReplies}
+          />
+        }
+      />
+    </>
+  )
+}
+
+const Toggle = ({
+  checked,
+  label,
+  onChange,
+}: {
+  checked: boolean
+  label: string
+  onChange: (next: boolean) => void
+}) => (
+  <button
+    type="button"
+    role="switch"
+    aria-checked={checked}
+    aria-label={label}
+    className={clsx(styles.toggle, checked && styles.toggleOn)}
+    onClick={() => onChange(!checked)}
+  >
+    <span className={styles.toggleThumb} aria-hidden="true" />
+  </button>
+)
 
 const SettingCell = ({
   label,

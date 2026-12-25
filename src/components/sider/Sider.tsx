@@ -17,6 +17,7 @@ import { groupSessions } from '../../services/chat/sessionGroups.js'
 import { newChat, removeSession, useChatStore } from '../../services/chat/store.js'
 import type { SessionSummary } from '../../services/chat/types.js'
 import { IconButton } from '../base/IconButton.js'
+import { Modal } from '../base/Modal.js'
 import { showToast } from '../base/toastState.js'
 import { ProfileAvatar } from '../settings/ProfileAvatar.js'
 import { openSettings } from '../settings/settingsDialogState.js'
@@ -43,6 +44,7 @@ export const Sider = memo(function Sider({ mobile = false }: { mobile?: boolean 
   const showAndroidSearch = Boolean(androidDrawer && searchOpen)
   const [now, setNow] = useState(Date.now)
   const [selecting, setSelecting] = useState(false)
+  const [desktopSearchOpen, setDesktopSearchOpen] = useState(false)
   const [checked, setChecked] = useState<Set<string>>(() => new Set())
   const [pinning, setPinning] = useState<{ ids: Set<string>; unpin: boolean } | null>(null)
   const unpin = checked.size > 0 && [...checked].every((id) => pinnedIds.includes(id))
@@ -199,13 +201,22 @@ export const Sider = memo(function Sider({ mobile = false }: { mobile?: boolean 
         <>
           <div className={styles.top}>
             <div className={styles.appName}>{t('appName')}</div>
-            <IconButton
-              size="m"
-              icon={<IconPanelLeftOutline16 />}
-              tooltip={t('collapseSiderbarButton')}
-              tooltipPlacement="bottom"
-              onClick={() => (mobile ? closeMobileSider() : setSiderCollapsed(true))}
-            />
+            <div className={styles.topActions}>
+              <IconButton
+                size="m"
+                icon={<IconSearchOutline16 />}
+                tooltip={t('androidSearchChats')}
+                tooltipPlacement="bottom"
+                onClick={() => setDesktopSearchOpen(true)}
+              />
+              <IconButton
+                size="m"
+                icon={<IconPanelLeftOutline16 />}
+                tooltip={t('collapseSiderbarButton')}
+                tooltipPlacement="bottom"
+                onClick={() => (mobile ? closeMobileSider() : setSiderCollapsed(true))}
+              />
+            </div>
           </div>
           <button
             type="button"
@@ -409,6 +420,17 @@ export const Sider = memo(function Sider({ mobile = false }: { mobile?: boolean 
             }
           }}
         />
+      ) : null}
+      {desktopSearchOpen ? (
+        <Modal
+          title={t('androidSearchChats')}
+          closable
+          className={styles.searchDialog}
+          mainClassName={styles.searchDialogMain}
+          onClose={() => setDesktopSearchOpen(false)}
+        >
+          <AndroidContentSearch onExit={() => setDesktopSearchOpen(false)} />
+        </Modal>
       ) : null}
     </div>
   )

@@ -20,8 +20,8 @@ android {
         applicationId = 'io.github.lijiahua1024.dsreplica'
         minSdk = 28
         targetSdk = 36
-        versionCode = 44
-        versionName = '0.10.5'
+        versionCode = 45
+        versionName = '0.10.6'
     }
 
     signingConfigs {
