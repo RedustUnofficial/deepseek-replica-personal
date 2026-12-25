@@ -303,6 +303,42 @@ namespace DeepSeekReplica.Desktop
 
     internal static class Browser
     {
+        /// <summary>找系统里可用的 Chromium 内核浏览器（Chrome 优先，其次 Edge）</summary>
+        public static string FindChromium()
+        {
+            string pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            string pf86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+            string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            string[] candidates = new string[]
+            {
+                // Edge 优先：从本启动器（.NET Framework）拉起 Chrome 时实测会崩（0x80000003），Edge 正常
+                Path.Combine(pf86, @"Microsoft\Edge\Application\msedge.exe"),
+                Path.Combine(pf, @"Microsoft\Edge\Application\msedge.exe"),
+                Path.Combine(pf, @"Google\Chrome\Application\chrome.exe"),
+                Path.Combine(pf86, @"Google\Chrome\Application\chrome.exe"),
+                Path.Combine(local, @"Google\Chrome\Application\chrome.exe"),
+            };
+            foreach (string candidate in candidates)
+            {
+                if (File.Exists(candidate)) return candidate;
+            }
+            return null;
+        }
+
+        private static void Log(string message)
+        {
+            try
+            {
+                string directory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "data");
+                Directory.CreateDirectory(directory);
+                File.AppendAllText(Path.Combine(directory, "launcher.log"),
+                    DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + message + "\r\n");
+            }
+            catch
+            {
+            }
+        }
+
         public static void Open(string url)
         {
             try
@@ -312,6 +348,43 @@ namespace DeepSeekReplica.Desktop
             catch
             {
                 try { Process.Start("cmd", "/c start \"\" \"" + url + "\""); } catch { }
+            }
+        }
+
+        /// <summary>
+        /// 用独立的浏览器配置目录（Chromium 的 --user-data-dir）打开一个精简的应用窗口。
+        /// IndexedDB（对话历史、附件）与 localStorage（API Key、设置）都写进这个目录，
+        /// 目录在 exe 旁边，整个文件夹搬走历史也跟着走。
+        /// </summary>
+        public static bool OpenApp(string url, string profileDirectory)
+        {
+            string exe = FindChromium();
+            if (exe == null)
+            {
+                Open(url);
+                return false;
+            }
+            try
+            {
+                Directory.CreateDirectory(profileDirectory);
+                var info = new ProcessStartInfo(exe);
+                info.Arguments = "--app=\"" + url + "\"" +
+                    " --user-data-dir=\"" + profileDirectory + "\"" +
+                    " --no-first-run --no-default-browser-check --disable-background-mode" +
+                    " --window-size=1240,860";
+                info.UseShellExecute = false;
+                info.CreateNoWindow = true;
+                info.WorkingDirectory = Path.GetDirectoryName(exe);
+                Log("OpenApp exe=" + exe + " args=" + info.Arguments);
+                Process started = Process.Start(info);
+                Log("OpenApp started pid=" + (started == null ? "null" : started.Id.ToString()));
+                return true;
+            }
+            catch (Exception error)
+            {
+                Log("OpenApp failed: " + error);
+                Open(url);
+                return false;
             }
         }
 
@@ -350,15 +423,15 @@ namespace DeepSeekReplica.Desktop
     {
         private readonly LocalServer server;
         private readonly string url;
-        private readonly Label statusLabel;
-        private readonly LinkLabel linkLabel;
+        private readonly string profileDirectory;
 
-        public MainForm(LocalServer server, string url, bool portFallback)
+        public MainForm(LocalServer server, string url, bool portFallback, string profileDirectory)
         {
             this.server = server;
             this.url = url;
+            this.profileDirectory = profileDirectory;
             Text = "DeepSeek Replica";
-            ClientSize = new Size(430, 196);
+            ClientSize = new Size(446, 250);
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
@@ -372,43 +445,53 @@ namespace DeepSeekReplica.Desktop
                 AutoSize = true,
                 Location = new Point(20, 16)
             };
-            statusLabel = new Label
+            var statusLabel = new Label
             {
                 Text = portFallback
-                    ? "默认端口被占用，已改用其他端口（本地数据按地址隔离）。应用正在浏览器中运行："
-                    : "应用已在本机浏览器中运行。关闭本窗口将停止服务。",
+                    ? "默认端口被占用，已改用其他端口（数据目录跟着本文件夹走）。应用窗口已打开："
+                    : "应用已在独立浏览器窗口中运行。关闭本窗口将停止服务。",
                 AutoSize = false,
-                Size = new Size(390, 36),
+                Size = new Size(404, 36),
                 Location = new Point(22, 56),
                 ForeColor = Color.FromArgb(90, 90, 90)
             };
-            linkLabel = new LinkLabel
+            var linkLabel = new LinkLabel
             {
                 Text = url,
                 AutoSize = true,
-                Location = new Point(22, 96),
+                Location = new Point(22, 94),
                 LinkColor = Color.FromArgb(77, 107, 254),
                 ActiveLinkColor = Color.FromArgb(77, 107, 254)
             };
-            linkLabel.LinkClicked += delegate { Browser.Open(url); };
+            linkLabel.LinkClicked += delegate { Browser.OpenApp(url, profileDirectory); };
+
+            var dataLabel = new Label
+            {
+                Text = "本地数据：" + profileDirectory,
+                AutoSize = false,
+                AutoEllipsis = true,
+                Size = new Size(404, 18),
+                Location = new Point(22, 120),
+                ForeColor = Color.FromArgb(130, 130, 130)
+            };
 
             var open = new Button
             {
-                Text = "在浏览器中打开",
+                Text = "打开应用窗口",
                 Size = new Size(132, 32),
-                Location = new Point(22, 140)
+                Location = new Point(22, 152)
             };
-            open.Click += delegate { Browser.Open(url); };
+            open.Click += delegate { Browser.OpenApp(url, profileDirectory); };
 
             var quit = new Button
             {
                 Text = "退出",
                 Size = new Size(88, 32),
-                Location = new Point(166, 140)
+                Location = new Point(166, 152)
             };
             quit.Click += delegate { Close(); };
 
-            Controls.AddRange(new Control[] { title, statusLabel, linkLabel, open, quit });
+            Controls.AddRange(new Control[] { title, statusLabel, linkLabel, dataLabel, open, quit });
             AcceptButton = open;
             CancelButton = quit;
             FormClosing += delegate { server.Dispose(); };
@@ -443,16 +526,20 @@ namespace DeepSeekReplica.Desktop
             }
             if (port < 1024 || port > 65535) port = DefaultPort;
 
+            // 所有东西都相对 exe 所在目录，整个文件夹可以搬走
+            string baseDirectory = AppDomain.CurrentDomain.BaseDirectory;
+            string profileDirectory = Path.Combine(baseDirectory, "data", "profile");
+
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 
-            // 已有实例在跑：直接把浏览器叫过来
+            // 已有实例在跑：把应用窗口叫到当前地址
             for (int i = 0; i < PortTries; i++)
             {
                 int candidate = port + i;
                 if (Browser.IsOurServer(candidate))
                 {
-                    if (openBrowser) Browser.Open("http://127.0.0.1:" + candidate + "/");
+                    if (openBrowser) Browser.OpenApp("http://127.0.0.1:" + candidate + "/", profileDirectory);
                     return;
                 }
             }
@@ -492,8 +579,8 @@ namespace DeepSeekReplica.Desktop
             }
 
             string url = "http://127.0.0.1:" + actualPort + "/";
-            if (openBrowser) Browser.Open(url);
-            Application.Run(new MainForm(server, url, actualPort != port));
+            if (openBrowser) Browser.OpenApp(url, profileDirectory);
+            Application.Run(new MainForm(server, url, actualPort != port, profileDirectory));
             server.Dispose();
         }
     }

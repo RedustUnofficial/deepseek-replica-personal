@@ -75,8 +75,9 @@ GH_TOKEN=<token> python tools/publish-dist.py --version 0.10.5 --apk <apk 路径
 ## 桌面版（Windows，在浏览器里运行）
 
 `desktop/` 是同一份前端的 Windows 启动器：`DeepSeekReplica.exe` 内嵌 `dist/` 压缩包，
-启动后在本机 `127.0.0.1:38531` 起一个只监听回环地址的静态服务，并自动用默认浏览器打开。
-无需 Node / Electron / WebView。构建见 `desktop/README.md`：
+启动后在本机 `127.0.0.1:38531` 起一个只监听回环地址的静态服务，并用系统 Edge/Chrome 的独立配置目录（`--app` 窗口，`--user-data-dir=<文件夹>\data\profile`）打开。
+无需 Node / Electron / WebView。**对话历史、附件、API Key、设置都在 exe 旁的 `data\profile` 里，整个文件夹可以搬走/改名/换盘。**
+构建与数据说明见 `desktop/README.md`：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File desktop\build.ps1

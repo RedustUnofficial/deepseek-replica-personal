@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { memo, useEffect, useState } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import { useSettings } from '../../services/settings.js'
+import { useChatStore } from '../../services/chat/store.js'
 import { useBalance } from '../../services/usage/balance.js'
 import {
   formatCny,
@@ -24,14 +25,16 @@ export const UsageCard = memo(function UsageCard() {
   const customEndpoint = useSettings((state) => Boolean(state.chatConfig.endpoint))
   const totals = useTodayUsage((state) => state.totals)
   const refreshToday = useTodayUsage((state) => state.refresh)
+  const sessions = useChatStore((state) => state.sessions)
   const balance = useBalance((state) => state.info)
   const refreshBalance = useBalance((state) => state.refresh)
   const [now, setNow] = useState(Date.now)
   const [panelOpen, setPanelOpen] = useState(false)
 
+  // 会话列表就绪/变化后再统计一次：刚挂载时 sessions 可能还是空的（刷新页面后今日用量会显示 0）
   useEffect(() => {
-    void refreshToday()
-  }, [refreshToday])
+    void refreshToday(true)
+  }, [refreshToday, sessions])
 
   useEffect(() => {
     if (apiKey && !customEndpoint) {

@@ -72,13 +72,15 @@ Copy-Item $exe (Join-Path $outDir 'DeepSeekReplica.exe')
 DeepSeek Replica 桌面版 v$version
 
 双击 DeepSeekReplica.exe 启动：本机 127.0.0.1 会起一个只监听回环地址的静态服务，
-并自动用系统默认浏览器打开 http://127.0.0.1:38531/ 运行应用。
+并用 Chrome/Edge 的独立配置目录（--app 窗口）打开 http://127.0.0.1:38531/ 运行应用。
 
+· 所有数据都在本文件夹：data\profile 是应用专用的浏览器配置，
+  对话历史、附件、API Key、设置都在里面。整个文件夹可以搬走 / 改名 / 换盘，双击照常用。
 · 关闭启动器窗口即停止服务。
-· 端口默认 38531；被占用时自动顺延（注意浏览器本地数据按地址+端口隔离）。
+· 端口默认 38531；被占用时自动顺延（数据按 地址+端口 隔离，建议保持默认端口）。
   也可以用命令行指定：DeepSeekReplica.exe --port 40000
 · 不开浏览器、只起服务：DeepSeekReplica.exe --no-open
-· API Key 与会话只存在浏览器本地（localStorage / IndexedDB），换浏览器或清站点数据会丢。
+· 找不到 Chrome/Edge 时会退回系统默认浏览器，此时数据不在本文件夹里。
 · 非官方修改版，基于 GPL-3.0 的 deepseek-app-replica；源码见仓库。
 "@ | Set-Content -Path (Join-Path $outDir '使用说明.txt') -Encoding UTF8
 
